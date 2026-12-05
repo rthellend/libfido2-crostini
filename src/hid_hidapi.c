@@ -5,7 +5,7 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
-#ifdef __linux__
+#if defined(__linux__) && !defined(USE_HIDAPI_LIBUSB)
 #include <sys/ioctl.h>
 #include <sys/file.h>
 #include <linux/hidraw.h>
@@ -26,7 +26,7 @@ struct hid_hidapi {
 	void *handle;
 	size_t report_in_len;
 	size_t report_out_len;
-#ifdef __linux__
+#if defined(__linux__) && !defined(USE_HIDAPI_LIBUSB)
 	int devfd;
 #endif
 };
@@ -103,7 +103,7 @@ copy_info(fido_dev_info_t *di, const struct hid_device_info *d)
 	return 0;
 }
 
-#ifdef __linux__
+#if defined(__linux__) && !defined(USE_HIDAPI_LIBUSB)
 static int
 get_report_descriptor(const char *path, struct hidraw_report_descriptor *hrd)
 {
@@ -158,6 +158,15 @@ is_fido(const struct hid_device_info *hdi)
 {
 	return hdi->usage_page == 0xf1d0;
 }
+#elif defined(USE_HIDAPI_LIBUSB)
+static bool
+is_fido(const struct hid_device_info *hdi)
+{
+	if (hdi->usage_page != 0)
+		return hdi->usage_page == 0xf1d0;
+	fido_log_debug("%s: assuming FIDO HID (usage_page=0)", __func__);
+	return true;
+}
 #else
 static bool
 is_fido(const struct hid_device_info *hdi)
@@ -168,7 +177,7 @@ is_fido(const struct hid_device_info *hdi)
 }
 #endif
 
-#ifdef __linux__
+#if defined(__linux__) && !defined(USE_HIDAPI_LIBUSB)
 static int
 lock_dev(const char *path)
 {
@@ -217,7 +226,7 @@ fido_hid_open(const char *path)
 		return (NULL);
 	}
 
-#ifdef __linux__
+#if defined(__linux__) && !defined(USE_HIDAPI_LIBUSB)
 	if ((ctx->devfd = lock_dev(path)) == -1) {
 		free(ctx);
 		return (NULL);
@@ -225,7 +234,7 @@ fido_hid_open(const char *path)
 #endif
 
 	if ((ctx->handle = hid_open_path(path)) == NULL) {
-#ifdef __linux__
+#if defined(__linux__) && !defined(USE_HIDAPI_LIBUSB)
 		close(ctx->devfd);
 #endif
 		free(ctx);
@@ -243,7 +252,7 @@ fido_hid_close(void *handle)
 	struct hid_hidapi *ctx = handle;
 
 	hid_close(ctx->handle);
-#ifdef __linux__
+#if defined(__linux__) && !defined(USE_HIDAPI_LIBUSB)
 	close(ctx->devfd);
 #endif
 	free(ctx);

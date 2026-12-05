@@ -45,6 +45,7 @@ option(ENABLE_HARDENING  "Enable toolchain hardening"              ON)
 option(FUZZ              "Enable fuzzing instrumentation"          OFF)
 option(NFC_LINUX         "Enable NFC support on Linux"             ON)
 option(USE_HIDAPI        "Use hidapi as the HID backend"           OFF)
+option(USE_HIDAPI_LIBUSB "Use hidapi-libusb as the HID backend"    OFF)
 option(USE_PCSC          "Enable experimental PCSC support"        ON)
 option(USE_WINHELLO      "Abstract Windows Hello as a FIDO device" ON)
 
@@ -253,8 +254,14 @@ else()
 	if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 		pkg_search_module(UDEV libudev REQUIRED)
 		set(UDEV_NAME "udev")
-		# If using hidapi, use hidapi-hidraw.
-		set(HIDAPI_SUFFIX -hidraw)
+		# If using hidapi, use hidapi-hidraw by default, or hidapi-libusb if requested.
+		if(USE_HIDAPI_LIBUSB)
+			set(USE_HIDAPI ON)
+			set(HIDAPI_SUFFIX -libusb)
+			add_definitions(-DUSE_HIDAPI_LIBUSB)
+		else()
+			set(HIDAPI_SUFFIX -hidraw)
+		endif()
 		if(NOT HAVE_CLOCK_GETTIME)
 			# Look for clock_gettime in librt.
 			check_library_exists(rt clock_gettime "time.h"
